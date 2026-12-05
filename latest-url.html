@@ -18,8 +18,6 @@
       --danger: #cf222e;
       --warn-bg: #fff8c5;
       --warn-border: #d4a72c;
-      --tip-bg: #f0f6ff;
-      --tip-border: #b6d0f7;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -34,11 +32,9 @@
         --danger: #f85149;
         --warn-bg: rgba(187, 128, 9, 0.16);
         --warn-border: #9e6a03;
-        --tip-bg: rgba(56, 139, 253, 0.12);
-        --tip-border: rgba(56, 139, 253, 0.35);
       }
     }
-    *, *::before, *::after { box-sizing: border-box; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
@@ -86,17 +82,6 @@
       gap: 8px;
       flex-shrink: 0;
     }
-    .ios-tip {
-      padding: 11px 13px;
-      border-radius: 8px;
-      background: var(--tip-bg);
-      border: 1px solid var(--tip-border);
-      color: var(--text);
-      font-size: 12.5px;
-      line-height: 1.6;
-      margin-bottom: 14px;
-    }
-    .ios-tip strong { font-weight: 600; }
     .status {
       padding: 12px 14px;
       border-radius: 8px;
@@ -114,7 +99,6 @@
     }
     .url-input {
       flex: 1;
-      min-width: 0;
       padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -190,10 +174,6 @@
       </div>
     </div>
 
-    <div class="ios-tip">
-      <strong>苹果手机（iPhone）提示：</strong>打开网址获取器时可能无法直接跳转外部浏览器。建议点<strong>分享 → 用 Safari 打开</strong>；进入网站后在 Safari 点<strong>分享 → 添加到主屏幕</strong>，下次直接点桌面图标访问更省事。
-    </div>
-
     <div id="statusBox" class="status">正在检查更新并获取最新网址…</div>
 
     <div class="url-box">
@@ -218,7 +198,7 @@
 
   <script>
     // 每次发布新版本 HTML 时，修改此版本号
-    const TOOL_VERSION = "2026.12.05.1";
+    const TOOL_VERSION = "2026.11.26.3";
 
     // 最新网址发布文件路径（github.io / pages.dev）
     const SOURCES = [
@@ -252,12 +232,6 @@
     const retryBtn = document.getElementById("retryBtn");
     const autoJumpChk = document.getElementById("autoJumpChk");
     const mirrorsList = document.getElementById("mirrorsList");
-
-    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (isIOS) {
-      autoJumpChk.checked = false;
-    }
 
     verLabel.textContent = "v" + TOOL_VERSION;
 
