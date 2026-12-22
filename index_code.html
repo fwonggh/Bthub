@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>线路检测中...</title>
+    <style>
+        body {
+            background-color: #f4f4f4;
+            color: #333;
+            font-family: 'Courier New', monospace;
+            margin: 0;
+            padding: 2em;
+        }
+
+        .bounce-wrapper {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: flex-start;
+        }
+
+        .bounce-item {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: #007acc;
+            animation: scale-loader 0.6s ease infinite alternate;
+            margin: 0 5px;
+        }
+
+        .bounce-item:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .bounce-item:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes scale-loader {
+            0% {
+                transform: scale(1);
+            }
+            100% {
+                transform: scale(0.5);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bounce-wrapper">
+        <div class="bounce-item"></div>
+        <div class="bounce-item"></div>
+        <div class="bounce-item"></div>
+    </div>
+
+    <script>
+        const CACHE_KEY = 'last_fast_xccl_url';
+        const CANDIDATE_URLS = [
+                'https://www.xccl263.xyz',
+				'https://www.xccl276.xyz',
+				'https://www.xccl287.xyz',
+				'https://www.xccl289.xyz',
+				'https://www.xccl286.xyz',
+				'https://www.xccl292.xyz',
+				'https://www.xccl293.xyz',
+				'https://www.xccl290.xyz',
+				'https://www.xccl270.xyz',
+				'https://www.xccl268.xyz',
+				'https://www.xccl291.xyz',
+				'https://www.xccl285.xyz'
+        ];
+
+        function log(msg, level = 'info') {
+            if (level === 'warn') {
+                console.warn(msg);
+            } else if (level === 'error') {
+                console.error(msg);
+            } else {
+                console.log(msg);
+            }
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function buildOrderedUrls() {
+            const cached = localStorage.getItem(CACHE_KEY);
+            const shuffled = shuffleArray(CANDIDATE_URLS);
+            if (cached && CANDIDATE_URLS.includes(cached)) {
+                log(`[缓存] 优先检测上次可用域名: ${cached}`);
+                return [cached, ...shuffled.filter(u => u !== cached)];
+            }
+            return shuffled;
+        }
+
+        function probeUrl(url, timeoutMs = 2500) {
+            return new Promise((resolve, reject) => {
+                const controller = new AbortController();
+                const timer = setTimeout(() => {
+                    controller.abort();
+                    reject(new Error('timeout'));
+                }, timeoutMs);
+
+                const start = performance.now();
+                const sep = url.includes('?') ? '&' : '?';
+                const probeTarget = `${url}${sep}_t=${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+                fetch(probeTarget, {
+                    method: 'HEAD',
+                    mode: 'no-cors',
+                    cache: 'no-store',
+                    signal: controller.signal
+                })
+                    .then(() => {
+                        clearTimeout(timer);
+                        const duration = Math.round(performance.now() - start);
+                        log(`[成功] ${url} 用时 ${duration}ms`);
+                        resolve({ url, duration });
+                    })
+                    .catch(err => {
+                        clearTimeout(timer);
+                        const duration = Math.round(performance.now() - start);
+                        const reason = err.name === 'AbortError' ? '超时' : err.message;
+                        log(`[失败] ${url} (${duration}ms) - ${reason}`, 'warn');
+                        reject(err);
+                    });
+            });
+        }
+
+        function redirectTo(url) {
+            localStorage.setItem(CACHE_KEY, url);
+            log(`[跳转] 命中可用线路: ${url}，正在跳转...`);
+            window.location.replace(url);
+        }
+
+        function raceToFirstSuccess(tasks) {
+            return new Promise((resolve, reject) => {
+                if (!tasks.length) return reject(new Error('empty'));
+                let settled = false;
+                let failCount = 0;
+
+                tasks.forEach(task => {
+                    Promise.resolve()
+                        .then(task)
+                        .then(res => {
+                            if (!settled) {
+                                settled = true;
+                                resolve(res);
+                            }
+                        })
+                        .catch(() => {
+                            failCount++;
+                            if (!settled && failCount === tasks.length) {
+                                reject(new Error('all failed'));
+                            }
+                        });
+                });
+            });
+        }
+
+        async function runCheck() {
+            const ordered = buildOrderedUrls();
+
+            const firstBatch = ordered.slice(0, 4);
+            log(`[第一轮] 并发检测 ${firstBatch.length} 个节点 (超时 2200ms): ${firstBatch.join(', ')}`);
+
+            try {
+                const winner = await raceToFirstSuccess(
+                    firstBatch.map(u => () => probeUrl(u, 2200))
+                );
+                redirectTo(winner.url);
+                return;
+            } catch {
+                log('[第一轮] 未快速响应，准备扩大并发检测...', 'warn');
+            }
+
+            const restBatch = ordered.slice(4);
+            const allFallback = restBatch.length ? restBatch : ordered;
+            log(`[第二轮] 并发检测 ${allFallback.length} 个节点 (超时 3500ms): ${allFallback.join(', ')}`);
+
+            try {
+                const winner = await raceToFirstSuccess(
+                    allFallback.map(u => () => probeUrl(u, 3500))
+                );
+                redirectTo(winner.url);
+                return;
+            } catch {
+                log('[兜底] 所有探测均未在时限内返回，直接跳转至首选节点', 'error');
+                window.location.replace(ordered[0]);
+            }
+        }
+
+        runCheck();
+    </script>
+</body>
+
+</html>
